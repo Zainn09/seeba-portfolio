@@ -25,7 +25,7 @@ export const SITE = {
   githubUrl: "YOUR_GITHUB_URL", // e.g. https://github.com/your-username
   email: "YOUR_EMAIL", // e.g. you@example.com
   linkedinUrl: "YOUR_LINKEDIN_URL",
-  baseUrl: "https://abdulhaseeb.dev", // canonical URL placeholder
+  baseUrl: "https://seeba-portfolio.vercel.app",
 
   // Analytics / Search Console placeholders — do NOT commit fake IDs.
   googleSiteVerification: "GOOGLE_SEARCH_CONSOLE_VERIFICATION",
