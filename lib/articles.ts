@@ -27,8 +27,8 @@ export const allArticles: ArticleMeta[] = rawArticles.map((a, i) => {
   const visual = a.visual ?? CATEGORY_VISUAL[a.category] ?? { kind: "grid", theme: "lime" };
   return {
     ...a,
-    publishDate: dateForIndex(i),
-    wordCount: a.readingTime * 195,
+    publishDate: a.publishDate ?? dateForIndex(i),
+    wordCount: a.wordCount ?? a.readingTime * 195,
     imageAlt: `${a.title} — featured visual by Abdul Haseeb`,
     origPath: `/images/blog/${a.slug}.webp`, // optimized on-page image
     visual,

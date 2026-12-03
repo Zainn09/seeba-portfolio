@@ -1,4 +1,5 @@
 import { articlesBySlug, allArticles, relatedArticles } from "@/lib/articles";
+import { newArticleContent } from "@/content/newArticleContent";
 import { additions } from "@/content/sections/index";
 import type { ArticleMeta } from "@/content/types";
 import { SITE } from "@/lib/site";
@@ -3564,6 +3565,7 @@ const WRITERS: Record<string, (a: ArticleMeta) => string> = {
 export function getArticleContent(slugName: string): string | null {
   const article = articlesBySlug[slugName];
   if (!article) return null;
+  if (newArticleContent[slugName]) return newArticleContent[slugName];
   const writer = WRITERS[slugName];
   if (!writer) return null;
   let md = writer(article);

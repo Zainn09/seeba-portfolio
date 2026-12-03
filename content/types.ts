@@ -57,6 +57,9 @@ export interface Article {
   secondaryKeywords: string[];
   searchIntent: string;
   audience: string;
+  /** Optional explicit publication date and authored word count. */
+  publishDate?: string;
+  wordCount?: number;
   /** whole minutes of reading time */
   readingTime: number;
   excerpt: string;

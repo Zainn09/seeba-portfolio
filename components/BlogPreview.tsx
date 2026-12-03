@@ -6,7 +6,11 @@ import Link from "next/link";
 
 export default function BlogPreview() {
   const featured = FEATURED[0];
-  const rest = allArticles.filter((a) => a.slug !== featured.slug).slice(0, 4);
+  const rest = allArticles
+    .filter((a) => a.slug !== featured.slug)
+    .slice()
+    .sort((a, b) => b.publishDate.localeCompare(a.publishDate))
+    .slice(0, 4);
 
   return (
     <section id="notebook" className="relative border-t border-line py-24 sm:py-32">
