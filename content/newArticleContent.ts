@@ -326,7 +326,7 @@ A transaction is not a backup, and it does not fix an incorrect rule. It protect
 
 First, add a menu that lists books and asks for a title. Next, add a search by ID and report clearly when no row exists. Then add a return action that marks a book available again. Finally, write tests for an empty table, a missing ID, a title containing an apostrophe, and an invalid availability value.
 
-Keep database queries in functions rather than spreading SQL across the menu. This makes it easier to change the interface and test the behavior. For a broader design example, explore the [library management system walkthrough](/blog/library-management-system-python), and use [Python project structure](/blog/python-project-structure) when the single file starts to feel crowded. For automated checks, continue with [Python testing for beginners](/blog/python-testing-for-beginners).
+Keep database queries in functions rather than spreading SQL across the menu. This makes it easier to change the interface and test the behavior. For a broader design example, explore the [library management system walkthrough](/blog/library-management-system-python), and use [Python project structure](/blog/python-project-structure) when the single file starts to feel crowded. For automated checks, continue with [Python testing for beginners](/blog/python-testing-for-beginners). To fetch information from web services before storing it, see the [Python Requests API tutorial](/blog/python-requests-api-tutorial).
 
 ## Frequently asked questions
 
@@ -341,5 +341,327 @@ No. A normal SQLite database is a local file accessed by your application. Your 
 ### Can I use SQLite for a real application?
 
 Yes, when its deployment and concurrency characteristics fit the application. Assess the number of writers, data size, reliability needs, backup process, and access requirements instead of choosing only by project size.
+`,
+  "python-requests-api-tutorial": `# Python Requests API Tutorial: A Beginner's Guide to HTTP and JSON
+
+A weather app needs a forecast. A study tool needs information about a book. A project dashboard needs the latest details from a code repository. Instead of copying this information by hand, a program can ask another service for it through an API.
+
+In this Python requests API tutorial, you will learn what an API does, make a real GET request, read JSON, handle common errors, and build habits that make network code safer. You should know basic Python functions and dictionaries first. If you need a refresher, visit [Python functions](/blog/python-functions-guide) and [Python dictionaries](/blog/python-dictionaries-explained).
+
+## What is an API?
+
+An application programming interface, or API, is an agreed way for software to communicate. A web API commonly accepts an HTTP request and sends back an HTTP response. You can think of it as a counter: you make a specific request, and the service responds according to its rules.
+
+The service decides which addresses exist, what information you may request, and whether you need permission. An API is not automatically public, free, reliable, or suitable for every use. Always read its documentation and terms before building on it.
+
+![Diagram showing a Python app sending an HTTP request to an API and receiving a JSON response](/images/blog/python-requests-api-diagram.svg)
+
+### The pieces of a request
+
+A typical web request includes a URL, a method, and sometimes headers or a body. A URL identifies the resource; the method describes the kind of action; headers give extra information; and a body can carry data. The server sends a status code, headers, and sometimes a response body.
+
+| Term | Simple meaning | Example |
+| --- | --- | --- |
+| Endpoint | A URL for a specific API resource | A repository details address |
+| Method | The action requested | GET to read information |
+| Header | Extra information about a request or response | The expected content type |
+| Status code | A short result from the server | 200 for a successful request |
+| JSON | A common text format for structured data | A name and description in key-value form |
+
+This guide focuses on reading data with GET. Other methods exist, but their exact behavior depends on the API. HTTP defines the broad meaning; the service documentation tells you what is supported for each endpoint. See [MDN's HTTP overview](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview) for the underlying concepts.
+
+## Install requests in a virtual environment
+
+\`requests\` is a widely used third-party Python package; it is **not** part of the standard library. First create and activate a virtual environment in your project folder. Then install the package with the Python interpreter you plan to use:
+
+\`\`\`bash
+python -m venv .venv
+# Activate .venv using the command for your operating system.
+python -m pip install requests
+\`\`\`
+
+On many systems the interpreter is called \`python3\`. Activation commands differ between Windows shells and macOS or Linux. The [Python virtual environments guide](/blog/python-virtual-environments) explains the setup and why keeping project dependencies separate matters. The [official Requests installation instructions](https://requests.readthedocs.io/en/latest/user/install/) cover installation in more detail.
+
+## Make your first GET request
+
+The GitHub public API exposes information about public repositories. The following program asks for details about the public Python repository. It does not require a token for this simple example, though unauthenticated requests have rate limits.
+
+\`\`\`python
+import requests
+
+url = "https://api.github.com/repos/python/cpython"
+
+try:
+    response = requests.get(
+        url,
+        headers={"Accept": "application/vnd.github+json"},
+        timeout=10,
+    )
+    response.raise_for_status()
+    data = response.json()
+    print("Name:", data.get("full_name", "Unknown"))
+    print("Description:", data.get("description") or "No description")
+except requests.exceptions.JSONDecodeError:
+    print("The service did not return valid JSON.")
+except requests.exceptions.Timeout:
+    print("The request took too long. Try again later.")
+except requests.exceptions.HTTPError as error:
+    print("HTTP error:", error.response.status_code)
+except requests.exceptions.RequestException:
+    print("Could not reach the service. Check your connection.")
+\`\`\`
+
+Save the code as \`api_example.py\` and run \`python api_example.py\`. The exact description may change because the data belongs to the service. If you have no network access or the service limits your requests, the program should explain the failure instead of silently treating it as valid data.
+
+\`timeout=10\` prevents the request from waiting indefinitely for the connection or incoming data; it is not a strict ten-second limit on the entire download. \`raise_for_status()\` raises an error for unsuccessful 4xx and 5xx responses. Only then do we try to decode JSON. The error handlers cover invalid JSON, timeouts, HTTP errors, and other request failures. The [Requests quickstart](https://requests.readthedocs.io/en/latest/user/quickstart/) explains these behaviors.
+
+### What does response.json() return?
+
+The JSON response is converted into Python values. A JSON object usually becomes a dictionary, and a JSON array becomes a list. Strings, numbers, booleans, and null become their corresponding Python values. The exact structure depends on the endpoint, so inspect the documentation rather than assuming every response has the same fields.
+
+In this example, \`data.get("full_name", "Unknown")\` supplies a fallback if a key is missing. That does not validate the entire response. For a production application, check that the data has the expected types and fields before using it, and avoid displaying private information in logs.
+
+## HTTP status codes in plain English
+
+A status code is a clue about the result, not a replacement for reading the API's documentation. Here are common cases:
+
+| Code | General meaning | A useful next step |
+| --- | --- | --- |
+| 200 | The request succeeded | Read the response in the expected format |
+| 204 | Success with no response body | Do not assume there is JSON to decode |
+| 400 | The server could not process the request as sent | Check the endpoint and parameters |
+| 401 | Valid authentication is missing or required | Check the service's authentication instructions |
+| 403 | The server refuses the request | Check permissions, policy, and rate-limit details |
+| 404 | The requested resource was not found | Check the URL and resource name |
+| 429 | Too many requests | Wait according to the service's guidance |
+| 500 | The server encountered a problem | Try later if appropriate; report persistent issues |
+
+The exact reason for a 403 or 404 can vary. Avoid writing code that assumes every error has one cause. More detail about these codes is available in [MDN's HTTP response status reference](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status).
+
+## Add query parameters safely
+
+A query parameter changes the information requested without changing the basic endpoint. For example, an API may accept a search term and a maximum number of results. With Requests, pass a dictionary using \`params\` instead of manually joining text into a URL:
+
+\`\`\`python
+params = {"q": "python requests", "per_page": 3}
+response = requests.get(
+    "https://api.github.com/search/repositories",
+    params=params,
+    headers={"Accept": "application/vnd.github+json"},
+    timeout=10,
+)
+response.raise_for_status()
+for repository in response.json().get("items", []):
+    print(repository["full_name"])
+\`\`\`
+
+Requests handles URL encoding for spaces and special characters. This small snippet shows the parameter syntax; in an actual application put it inside the same kind of error handling used in the complete example. Search endpoints can have different rate limits from other endpoints. The [GitHub REST API documentation](https://docs.github.com/en/rest) describes current limits and endpoint rules.
+
+## Authentication, secrets, and responsible use
+
+Some services require an API key or token. A token is like a password for software. Never place a real token in a public repository, article, screenshot, or shared log. Read it from an environment variable or another appropriate secret manager, and grant only the permissions your project needs.
+
+If a secret is accidentally published, removing it from the latest file may not remove it from history. Revoke or rotate it promptly using the provider's instructions. Do not paste it into a support chat as a troubleshooting shortcut.
+
+Also follow the service's rules:
+
+- Respect rate limits and terms of service.
+- Request only the fields and data you need.
+- Avoid sending personal or sensitive information without a valid reason and permission.
+- Use HTTPS and do not disable certificate verification just to make an error disappear.
+- Handle unavailable services gracefully instead of retrying continuously.
+- Treat information returned by an outside service as untrusted input.
+
+A rate limit controls how often you can call an API. If the server supplies a \`Retry-After\` header, follow the documented guidance. Retries need a limit and a delay; blindly repeating a write request could create duplicates. A read-only learning example is a safer place to start.
+
+## Turning a response into a useful project
+
+Start with a small goal: show the name, description, and link of one public repository. After that works, split the program into three steps: fetch the data, select the fields you need, and display the result. Separating these jobs makes the project easier to test and change.
+
+Here is a practical checklist for version one:
+
+1. Choose a documented public endpoint and read its usage policy.
+2. Make one GET request with a timeout and a clear user agent if required.
+3. Handle network, HTTP, and JSON errors without printing secrets.
+4. Validate the fields before displaying them.
+5. Show a helpful message when data is missing or the service is unavailable.
+6. Add tests for successful and failed responses without depending on a live network.
+7. Document installation and how to run the program in a README.
+
+For testing, replace the network call in your test with a controlled fake or mock; then separately perform a small manual integration check against the real service when appropriate. Read [Python testing for beginners](/blog/python-testing-for-beginners) for the foundations. If you want to keep selected results between runs, the [SQLite and Python guide](/blog/sqlite-python-beginners) explains local storage.
+
+### Common mistakes to avoid
+
+A common beginner mistake is calling \`.json()\` on every response. Some successful responses have no body, and some errors return HTML. Another is reading a key that does not exist without checking the response shape. Both can cause an otherwise useful program to crash.
+
+Another mistake is trusting a single successful run. Networks fail, APIs change, and rate limits exist. Test an offline or failed response deliberately. If your feature only works when the server answers instantly, it is not ready for normal real-world conditions. Keep your first version small, and use the [debugging guide](/blog/debugging-strategies) when an unexpected response appears.
+
+## Frequently asked questions
+
+### Is requests included with Python?
+
+No. Requests is a third-party package installed separately. Python also has standard-library modules for HTTP, but Requests offers a convenient interface for many common tasks.
+
+### Does every API return JSON?
+
+No. APIs can return JSON, XML, plain text, files, or other formats. Read the endpoint documentation and inspect the response headers and status before choosing how to process it.
+
+### Can I call an API without a key?
+
+Some public endpoints allow unauthenticated requests, often with limits. Others require a key or another form of authentication. Always follow the service's current documentation and usage policy.
+`,
+  "train-test-split-machine-learning": `# Train Test Split in Machine Learning: A Beginner's Practical Guide
+
+A machine-learning model can seem impressive because it remembers examples it has already seen. That is not the same as making good predictions for new examples. A train test split helps you ask a more useful question: how does the model perform on data kept separate from training?
+
+This guide explains training, validation, and test sets in simple English, walks through a small scikit-learn example, and shows how to prevent data leakage. It is written for learners who know basic Python but are still building their machine-learning foundations. Start with [machine learning basics](/blog/machine-learning-basics) and [what a dataset is](/blog/what-is-a-dataset) if those ideas are new.
+
+## Why split a dataset?
+
+Imagine practicing for a class test using the exact questions and answers that will appear in the exam. A high mark might only show that you memorized those questions. To understand what you learned, you need a fair check using questions you did not practice on.
+
+A model has a similar problem. During training, it adjusts its parameters using examples. If you report performance only on those same examples, the score can look better than performance on new data. Splitting off a test set gives you one way to estimate performance on unseen examples, provided the split resembles the situation where the model will actually be used.
+
+![Diagram showing data split into training and test sets, with training used to fit a model and test data used for final evaluation](/images/blog/train-test-split-diagram.svg)
+
+A split is not a guarantee. A small or unrepresentative test set can give a misleading result, and future data can differ from today’s data. Treat a test score as an estimate with limits, not as a promise.
+
+## Training, validation, and test sets
+
+| Dataset | Main purpose | What it should not do |
+| --- | --- | --- |
+| Training | Fit the model and learn preprocessing values | Stand in for a final unseen evaluation |
+| Validation | Compare choices and tune the model | Become part of the final test set |
+| Test | Estimate final performance after choices are made | Guide repeated model or feature changes |
+
+A simple exercise may use one train/test split and no separate tuning. For a larger project, use a validation set or cross-validation on the training portion to choose features and settings. Then evaluate the chosen approach on the held-out test set. If you repeatedly change your model after looking at the test score, the test set begins to influence your decisions and stops being an independent final check.
+
+### What split percentage should you choose?
+
+An 80/20 train/test split is a common starting example, not a universal rule. With 1,000 rows, it puts about 800 in training and 200 in testing. With only 30 rows, a 20% test set has six rows, so one wrong prediction changes the score a lot. A large dataset might need a different proportion.
+
+Choose a split based on dataset size, class balance, the cost of an error, and how the result will be used. Keep enough examples in each important group to make the evaluation meaningful. For an introduction to dataset quality, revisit [what a dataset is](/blog/what-is-a-dataset).
+
+## A runnable scikit-learn example
+
+This example uses the iris dataset bundled with scikit-learn. Each row describes a flower; the goal is to classify its species. This is a learning dataset, not evidence that the same method will work on every real problem. The dataset is loaded locally after installation; no external download is required at runtime.
+
+In a fresh virtual environment, install the package:
+
+\`\`\`bash
+python -m pip install scikit-learn
+\`\`\`
+
+Save the following as \`iris_split.py\` and run it with \`python iris_split.py\`:
+
+\`\`\`python
+from sklearn.datasets import load_iris
+from sklearn.dummy import DummyClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, classification_report
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+X, y = load_iris(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+baseline = DummyClassifier(strategy="most_frequent")
+baseline.fit(X_train, y_train)
+
+model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
+model.fit(X_train, y_train)
+predictions = model.predict(X_test)
+
+print("Baseline accuracy:", accuracy_score(y_test, baseline.predict(X_test)))
+print("Model accuracy:", accuracy_score(y_test, predictions))
+print(classification_report(y_test, predictions, zero_division=0))
+\`\`\`
+
+The code first separates the features \`X\` from the labels \`y\`, then puts 20% of rows in the test set. \`random_state=42\` makes this particular random split reproducible under the same setup; the number 42 has no special statistical power. \`stratify=y\` attempts to preserve class proportions in both sets. Stratification needs enough examples of each class; it is not a substitute for a representative dataset.
+
+The baseline predicts the most frequent training class. Comparing with a simple baseline helps answer whether the more complex model is doing something useful. The pipeline fits the scaler and classifier using training data, then applies the learned transformation when predicting test data. See the official [train_test_split reference](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.train_test_split.html) and [pipeline documentation](https://scikit-learn.org/stable/modules/compose.html#pipeline) for parameter details.
+
+### Reading the results
+
+Accuracy is the fraction of predictions that are correct. If 27 of 30 predictions are right, accuracy is 0.90, or 90%. The printed classification report also includes precision and recall for each class. Precision asks, among items predicted as a class, how many were correct. Recall asks, among actual items of a class, how many the model found.
+
+A high accuracy is not always good enough. If 99 out of 100 transactions are legitimate, a model that predicts “legitimate” every time gets 99% accuracy but misses every fraudulent transaction. Which metric matters depends on the problem and the consequences of mistakes. The [scikit-learn metrics guide](https://scikit-learn.org/stable/modules/model_evaluation.html) explains these measures in depth.
+
+## Data leakage: the mistake that makes scores look better
+
+Data leakage happens when information that would not be available at prediction time influences model building or evaluation. It can create an overly optimistic score. Leakage is often accidental and easy to miss because the code still runs.
+
+| Leakage example | Why it is a problem | Better approach |
+| --- | --- | --- |
+| Fit a scaler on all rows before splitting | Test-set statistics influence training | Split first and fit the scaler on training rows |
+| Use an outcome recorded after a decision | The feature would not exist when predicting | Use only information available at prediction time |
+| Put the same person in both sets | Related records can make the test too easy | Split by person when evaluating new people |
+| Train on future dates to predict earlier dates | The evaluation does not match future use | Use a chronological split when appropriate |
+
+A pipeline helps keep preprocessing and model fitting together. During cross-validation, a pipeline is fitted separately on each training fold, reducing the risk that a transform learns from its validation fold. It cannot automatically detect a feature that contains a future outcome, so you still need to understand your data. Read [scikit-learn's common pitfalls](https://scikit-learn.org/stable/common_pitfalls.html) for examples and recommendations.
+
+## Random, time-based, and group splits
+
+A random split can be reasonable when rows are independent and drawn from the same kind of population you expect later. But not every dataset fits that assumption. The right split should reflect the situation you want to evaluate.
+
+### Data ordered by time
+
+Suppose you want to predict tomorrow's sales from information available today. Randomly mixing older and newer rows can let the model learn from the future while being evaluated on the past. A chronological split trains on an earlier period and tests on a later period. Some problems also need a gap between periods to prevent overlapping windows from leaking information.
+
+### Multiple rows from the same person or item
+
+If a dataset includes many observations from each student, patient, or customer, random row splitting may place the same person in both sets. The model may recognize familiar patterns rather than generalize to new people. If the real task is predicting for unseen people, split by person or another appropriate group. The [cross-validation documentation](https://scikit-learn.org/stable/modules/cross_validation.html) describes grouped and time-aware approaches.
+
+Neither approach is automatically correct for every task. If the real goal is predicting a future event for an existing customer, time may matter more than whether the customer appears in both periods. Define the deployment question before choosing the split.
+
+## Cross-validation without the mystery
+
+Cross-validation repeats training and validation over several partitions, often called folds. In five-fold cross-validation, the training portion is divided into five parts. The model trains on four parts and validates on the remaining part, then repeats until each part has served as validation once.
+
+This gives a set of scores instead of relying on one validation split. The variation can reveal that a model is sensitive to the particular samples chosen. It does not create new independent data, and the folds must still respect time or group structure when those matter. Keep a final test set separate if you need an independent estimate after tuning.
+
+Cross-validation can take longer because it trains the model multiple times. Start with a simple baseline and a small experiment before trying many models. If you search hundreds of settings, your validation process can itself become overfit; the final test set remains valuable precisely because it was not used for those choices.
+
+## A practical workflow for your first project
+
+1. Define the prediction and when it will be made. Write down what information will be available at that moment.
+2. Inspect the source and quality of your data. Ask whether it represents the people or situations where the model will be used.
+3. Set aside a test set using a split appropriate for random, grouped, or time-based data.
+4. Create a simple baseline so your model has a meaningful comparison.
+5. Fit preprocessing and models on training data only. Use a pipeline where possible.
+6. Compare candidates with validation data or cross-validation inside the training set.
+7. Evaluate the chosen model on the held-out test set and report the metric, split, and limitations.
+8. Check important groups and examples, not just one average score.
+
+For an example of building toward a first model, read the [free machine learning path](/blog/free-ml-learning-path). The [supervised versus unsupervised guide](/blog/supervised-vs-unsupervised) helps you understand when labeled outcomes are available.
+
+## Common questions to ask before trusting a score
+
+- Is this test data genuinely separate from the data used to make choices?
+- Would every feature exist at the time a real prediction is made?
+- Are duplicates, related records, or future observations crossing the split?
+- Does the test set include enough examples of the cases that matter?
+- How does the model compare with a simple baseline?
+- Could the score change because the dataset is small or unrepresentative?
+- What happens when the model makes a mistake, and who might be affected?
+
+A model evaluation is a conversation between the data, the problem, and the people affected by the result. One number cannot answer all those questions. Keep notes about the dataset, split, metric, and decisions so another person can understand and repeat your work.
+
+## Frequently asked questions
+
+### Is an 80/20 split always best?
+
+No. It is a useful starting point for some datasets, but the right ratio depends on the number of examples, class balance, the evaluation goal, and the cost of mistakes.
+
+### What is the difference between validation and test data?
+
+Validation data helps compare and tune choices. Test data is kept separate until those choices are made, so it can provide a more independent final estimate.
+
+### Does a fixed random seed improve accuracy?
+
+No. A fixed seed makes a particular random split reproducible in the same setup. It does not guarantee a representative split or better performance.
 `,
 };

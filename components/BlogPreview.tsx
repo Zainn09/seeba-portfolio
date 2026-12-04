@@ -9,6 +9,7 @@ export default function BlogPreview() {
   const rest = allArticles
     .filter((a) => a.slug !== featured.slug)
     .slice()
+    .reverse()
     .sort((a, b) => b.publishDate.localeCompare(a.publishDate))
     .slice(0, 4);
 
